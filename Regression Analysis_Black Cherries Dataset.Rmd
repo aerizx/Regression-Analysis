@@ -1,0 +1,288 @@
+---
+title: 'BIO2105: Biostatistics — Final Exam'
+author: 'Student Name: Anjelica Eriz R. Romero | Section: 4'
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+  word_document:
+    toc: true
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    highlight: tango
+subtitle: Simple Linear Regression Analysis — Black Cherry Trees Dataset (20 Points)
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.width = 7,
+  fig.height = 5
+)
+```
+
+## Final Exam Submission Instructions
+
+This R Markdown report (`BIO2105_Regression_Analysis.Rmd`) presents the complete simple linear regression analysis using the built-in `trees` dataset in base R—no external packages or CSV downloads are required.
+
+1.  **Complete the Analysis:** Run each code chunk step by step in RStudio to reproduce all statistical outputs, diagnostic tests, and visualizations.
+2.  **Knit the Report:** Click **Knit > Knit to PDF** in RStudio to render this file into `BIO2105_Regression_Analysis.pdf`. Verify that all tables, equations, and plots display properly without errors.
+3.  **Submit on Canvas:** Upload **both** the original `.Rmd` source file and the knitted `.pdf` document to the Canvas submission portal before the deadline. *(Note: Screenshots of R outputs alone will not be accepted.)*
+
+------------------------------------------------------------------------
+
+# Simple Linear Regression Analysis: Black Cherry Trees Dataset (`trees`) — 20 Points
+
+The built-in `trees` dataset in base R (`datasets` package) contains measurements of diameter (`Girth`, in inches at 4 ft 6 in above ground), `Height` (in feet), and timber `Volume` (in cubic feet) for $n = 31$ felled black cherry trees (*Prunus serotina*). Here, we investigate whether tree diameter (`Girth`, $X$) can significantly predict timber volume (`Volume`, $Y$) at a significance level of $\alpha = 0.05$.
+
+* **Research Question:** Can tree diameter (`Girth`) significantly predict timber volume (`Volume`) among black cherry trees?
+* **Null Hypothesis ($H_0$):** $\beta_1 = 0$ (Tree diameter does not have a significant linear relationship with timber volume.)
+* **Alternative Hypothesis ($H_1$):** $\beta_1 \neq 0$ (Tree diameter has a significant linear relationship with timber volume.)
+
+### Section 3.1: Data Preparation & Descriptive Analysis
+
+- **Goal:** Load the `trees` dataset, inspect its structure and dimensions, obtain descriptive statistics, define the predictor ($X$) and response ($Y$) variables, and construct a scatter plot with the fitted OLS regression line.
+
+```{r section3-1}
+# Load built-in dataset
+data(trees)
+
+# Inspect dimensions, structure, first few rows, and summary statistics
+dim(trees)
+str(trees)
+head(trees)
+summary(trees)
+
+# Detailed descriptive statistics table (Mean, SD, Median, IQR, Min, Max)
+desc_stats <- data.frame(
+  Variable = c("Girth (inches)", "Height (feet)", "Volume (cubic feet)"),
+  N        = rep(nrow(trees), 3),
+  Mean     = round(sapply(trees, mean), 2),
+  SD       = round(sapply(trees, sd), 2),
+  Median   = round(sapply(trees, median), 2),
+  IQR      = round(sapply(trees, IQR), 2),
+  Min      = round(sapply(trees, min), 2),
+  Max      = round(sapply(trees, max), 2)
+)
+print(desc_stats, row.names = FALSE)
+
+# Fit preliminary simple linear regression model for plotting
+tree_model <- lm(Volume ~ Girth, data = trees)
+
+# Create scatter plot with OLS regression line
+plot(trees$Girth, trees$Volume,
+     xlab = "Tree Diameter / Girth (inches)",
+     ylab = "Timber Volume (cubic feet)",
+     main = "Black Cherry Trees: Girth vs. Timber Volume (n = 31)",
+     pch = 19, col = "steelblue", cex = 1.2)
+
+grid(col = "gray80")
+abline(tree_model, col = "darkorange", lwd = 2)
+
+legend("topleft",
+       legend = c("Observed Trees (n = 31)", "OLS Regression Line"),
+       pch = c(19, NA),
+       lty = c(NA, 1),
+       col = c("steelblue", "darkorange"),
+       lwd = c(NA, 2))
+```
+
+> **Interpretation (Section 3.1):**
+>
+> - **Variable Roles & Summary Statistics:** The `trees` dataset consists of $31$ observations across $3$ continuous numeric variables (`Girth`, `Height`, and `Volume`). The independent/predictor variable ($X$) is trunk `Girth` (measured in inches at 4 ft 6 in above ground, ranging from $8.30$ to $20.60\text{ in}$ with a mean of $13.25\text{ in}$, $\text{SD} = 3.14\text{ in}$, $\text{Median} = 12.90\text{ in}$, and $\text{IQR} = 4.20\text{ in}$), and the dependent/response variable ($Y$) is timber `Volume` (measured in cubic feet, ranging from $10.20$ to $77.00\text{ ft}^3$ with a mean of $30.17\text{ ft}^3$, $\text{SD} = 16.44\text{ ft}^3$, $\text{Median} = 24.20\text{ ft}^3$, and $\text{IQR} = 17.90\text{ ft}^3$), because trunk diameter is easily and non-destructively measured on standing trees to predict timber yield.
+> - **Scatter Plot Pattern:** The scatter plot shows a **positive**, primarily **linear** (with a slight upward curvature at larger girths), and **very strong** association between trunk girth and timber volume. As tree diameter increases, timber volume rises substantially and clusters closely around the OLS regression line.
+
+------------------------------------------------------------------------
+
+### Section 3.2: Simple Linear Regression Model
+
+- **Goal:** Construct the simple linear regression model $Y_i = \beta_0 + \beta_1 X_i + \epsilon_i$ using `lm()`, present the estimated regression equation $\hat{Y} = b_0 + b_1 X$, verify mathematical properties ($b_1 = r \cdot s_y/s_x$, centroid passage, and $R^2 = r^2$), and interpret the parameters and $R^2$.
+
+```{r section3-2}
+# Fit simple linear regression model
+tree_model <- lm(Volume ~ Girth, data = trees)
+
+# Extract model coefficients
+coeffs <- coef(tree_model)
+b0 <- coeffs[1]
+b1 <- coeffs[2]
+print(coeffs)
+
+# Verify slope relationship with Pearson's r: b1 = r * (s_y / s_x)
+n <- nrow(trees)
+x_bar <- mean(trees$Girth)
+y_bar <- mean(trees$Volume)
+s_x <- sd(trees$Girth)
+s_y <- sd(trees$Volume)
+r_val <- cor(trees$Girth, trees$Volume)
+
+b1_from_r <- r_val * (s_y / s_x)
+print(paste("Pearson correlation r  :", round(r_val, 6)))
+print(paste("Slope from lm()        :", round(b1, 6)))
+print(paste("Slope from r*(s_y/s_x) :", round(b1_from_r, 6)))
+
+# Verify regression line passes through centroid (x_bar, y_bar)
+y_hat_at_xbar <- b0 + b1 * x_bar
+print(paste("Sample mean y_bar      :", round(y_bar, 6)))
+print(paste("Predicted y at x_bar   :", round(y_hat_at_xbar, 6)))
+
+# Coefficient of determination (R^2)
+r_squared <- summary(tree_model)$r.squared
+print(paste("R-squared from summary():", round(r_squared, 6)))
+print(paste("r^2 from correlation   :", round(r_val^2, 6)))
+```
+
+> **Interpretation (Section 3.2):**
+>
+> - **Estimated Regression Equation:**
+>   $$\widehat{\text{Volume}} = -36.9435 + 5.0659 \times \text{Girth}$$
+> - **Slope ($b_1 = 5.0659$) & Direction/Magnitude:** The positive slope indicates a strong positive linear relationship ($r = 0.9671$): for every additional **1 inch** in trunk girth, expected timber volume increases by **$5.0659\text{ cubic feet}$** on average.
+> - **Intercept ($b_0 = -36.9435$) Interpretation:** The intercept $b_0 = -36.9435\text{ ft}^3$ represents the predicted volume when $\text{Girth} = 0\text{ inches}$, which has **no physically meaningful interpretation** because a tree cannot have zero diameter or negative timber volume, and $x = 0$ lies far outside the observed data range ($8.30$ to $20.60\text{ in}$).
+> - **Coefficient of Determination ($R^2 = 0.9353$ or $93.53\%$):** Both `summary(tree_model)$r.squared` and $r^2$ yield **$0.9353$** (`0.93532`, $\text{Adjusted } R^2 = 0.9331$), confirming that $R^2 = r^2$ in simple linear regression. This indicates that **$93.53\%$** of the total variability in black cherry timber volume is accounted for by its linear relationship with trunk girth, while the remaining $6.47\%$ represents residual variation due to unmeasured factors such as tree height and natural trunk taper.
+
+------------------------------------------------------------------------
+
+### Section 3.3: Statistical Significance & Inferential Analysis
+
+- **Goal:** Perform the $t$-test for the regression slope, present the overall ANOVA $F$-test and sum-of-squares decomposition, compare $p$-values with $\alpha = 0.05$, and obtain and interpret the 95% confidence interval for $\beta_1$.
+
+```{r section3-3}
+# Full regression summary (slope t-test and overall F-test)
+summary(tree_model)
+
+# ANOVA table and manual sum of squares verification
+anova(tree_model)
+
+y_obs <- trees$Volume
+y_hat <- fitted(tree_model)
+res   <- residuals(tree_model)
+
+ss_total <- sum((y_obs - y_bar)^2)
+ss_reg   <- sum((y_hat - y_bar)^2)
+ss_error <- sum(res^2)
+
+print(paste("SS_Total             :", round(ss_total, 4)))
+print(paste("SS_Reg               :", round(ss_reg, 4)))
+print(paste("SS_Error             :", round(ss_error, 4)))
+print(paste("SS_Reg + SS_Error    :", round(ss_reg + ss_error, 4)))
+
+# 95% Confidence Interval for model parameters
+confint(tree_model, level = 0.95)
+```
+
+> **Interpretation (Section 3.3):**
+>
+> - **Slope $t$-Test & Overall Model $F$-Test:** From `summary(tree_model)`, testing $H_0: \beta_1 = 0$ against $H_1: \beta_1 \neq 0$ yields **$t = 20.48$** with **$\text{df} = 29$** degrees of freedom and **$p < 2 \times 10^{-16}$**. From `anova(tree_model)`, $SS_{\text{Reg}} = 7581.8$, $SS_{\text{Error}} = 524.3$, and $SS_{\text{Total}} = 8106.1$, yielding an overall model **$F(1, 29) = 419.4$** (confirming $F = t^2 = 20.478^2 = 419.4$) with **$p < 2.2 \times 10^{-16}$**.
+> - **95% Confidence Interval for $\beta_1$:** The 95% confidence interval for the population slope $\beta_1$ is **$[4.5599, 5.5718]\text{ ft}^3/\text{in}$**. We are 95% confident that the true mean increase in timber volume for each 1-inch increase in girth lies between $4.5599$ and $5.5718\text{ cubic feet}$. Because this interval lies entirely above zero and excludes $0$, it reinforces the significance of `Girth`.
+> - **Statistical Decision:** Since $p < 0.05$ ($\alpha = 0.05$), we **reject the null hypothesis ($H_0$)** and conclude that tree diameter (`Girth`) has a statistically significant linear relationship with timber volume (`Volume`).
+
+------------------------------------------------------------------------
+
+### Section 3.4: Testing the Assumptions of Simple Linear Regression
+
+- **Goal:** Evaluate (A) Linearity, (B) Independence of Errors, (C) Normality of Residuals, (D) Homoscedasticity, and (E) Outliers and Influential Observations using diagnostic plots and formal statistical tests.
+
+```{r section3-4-panel, fig.height=6}
+# 2x2 standard R diagnostic panel
+par(mfrow = c(2, 2))
+plot(tree_model)
+par(mfrow = c(1, 1))
+
+# Dedicated Residuals vs. Fitted plot with zero reference line
+plot(fitted(tree_model), residuals(tree_model),
+     xlab = "Fitted Values (cubic feet)",
+     ylab = "Residuals (cubic feet)",
+     main = "Residuals vs. Fitted Values (tree_model)",
+     pch = 19, col = "steelblue", cex = 1.2)
+grid(col = "gray80")
+abline(h = 0, col = "red", lty = 2, lwd = 2)
+```
+
+```{r section3-4-tests}
+# C. Shapiro-Wilk Normality Test on residuals
+shapiro.test(res)
+
+# D. Breusch-Pagan Test for Homoscedasticity (base R implementation)
+bp_aux  <- lm(res^2 ~ trees$Girth)
+bp_stat <- n * summary(bp_aux)$r.squared
+bp_pval <- pchisq(bp_stat, df = 1, lower.tail = FALSE)
+print(paste("Breusch-Pagan BP statistic :", round(bp_stat, 4)))
+print(paste("Breusch-Pagan p-value      :", round(bp_pval, 4)))
+
+# E. Outliers and Influential Observations Diagnostics
+diag_df <- data.frame(
+  Tree_ID    = 1:n,
+  Girth      = trees$Girth,
+  Volume     = trees$Volume,
+  Fitted     = round(fitted(tree_model), 2),
+  Std_Resid  = round(rstandard(tree_model), 3),
+  Stud_Resid = round(rstudent(tree_model), 3),
+  Leverage   = round(hatvalues(tree_model), 3),
+  Cooks_D    = round(cooks.distance(tree_model), 3)
+)
+
+# Thresholds: |Std_Resid| > 2, Leverage > 2p/n = 4/31 (0.129), Cook's D > 4/n (0.129)
+flagged <- subset(diag_df, abs(Std_Resid) > 2 | Leverage > (4 / n) | Cooks_D > (4 / n))
+print(flagged, row.names = FALSE)
+```
+
+> **Interpretation (Section 3.4):**
+>
+> - **A. Linearity:** In both the scatter plot and the **Residuals vs. Fitted** plot, residuals cluster reasonably around $0$, though a mild U-shaped curve appears (positive residuals at very small and very large fitted values, and negative residuals in the middle). Geometrically, trunk volume scales approximately with the square of diameter ($V \propto D^2 H$), causing this slight upward curvature. Across the observed girth range ($8.30$ to $20.60\text{ in}$), however, the linear model captures $93.53\%$ of the variation, so **linearity is reasonably satisfied**.
+> - **B. Independence of Errors:** Based on the dataset documentation (`?trees`), the $31$ observations represent individual, distinct black cherry trees felled in the Allegheny National Forest, Pennsylvania, rather than repeated longitudinal measurements on the same tree. Thus, the errors can reasonably be considered **independent**. Independence is evaluated primarily through **study design and sampling structure** rather than a normality test because tests like Shapiro-Wilk only assess the marginal distribution of residuals—they cannot detect serial autocorrelation, spatial clustering, or repeated-measures dependency across observations.
+> - **C. Normality of Residuals:** On the **Normal Q–Q** plot, the standardized residuals closely follow the diagonal theoretical reference line with only minor deviation at the upper tail (Observation 31). The Shapiro-Wilk test yields **$W = 0.9789$** (`0.97889`) with **$p = 0.7811$**. Because $p = 0.7811 > 0.05$, we fail to reject normality, confirming that **normality of residuals is satisfied**.
+> - **D. Homoscedasticity:** The **Residuals vs. Fitted** and **Scale-Location** plots display an upward trend in spread at larger fitted volumes, indicating increasing error variance as tree size grows. The Breusch-Pagan test yields **$\text{BP} = 5.6197$** ($\text{df} = 1$) with **$p = 0.0178$**. Because $p = 0.0178 < 0.05$, we reject the null hypothesis of constant variance, indicating **statistically significant heteroscedasticity** (driven by the larger residual spread at upper tree diameters due to geometric volume scaling). While OLS slope estimates remain unbiased, standard errors for extreme tree sizes should be interpreted with caution.
+> - **E. Outliers & Influential Observations:** **Observation 31** ($\text{Girth} = 20.6\text{ in}$, $\text{Volume} = 77.0\text{ ft}^3$, $\text{Fitted} = 67.41\text{ ft}^3$) is flagged by diagnostic criteria: standardized residual $= 2.545$ ($> 2$), studentized residual $= 2.838$, leverage $= 0.215$ ($> 4/31 = 0.129$), and Cook's distance $= 0.888$ ($> 4/31 = 0.129$, though below the critical threshold of $1.0$). **Decision:** **Observation 31 is retained** in the analysis. Observations should not be automatically removed simply for exceeding diagnostic thresholds; Observation 31 is not a data-entry or measurement error, but rather a valid, naturally mature large black cherry tree. Deleting genuine biological extremes artificially shrinks natural variance, biases the estimated slope downward, and weakens predictions for large timber.
+
+------------------------------------------------------------------------
+
+### Section 3.5: Prediction & Interpretation
+
+- **Goal:** Use the fitted regression model to predict timber volume for a selected tree diameter within the observed range (`Girth = 15.0` inches, within $8.30$ to $20.60\text{ in}$) and generate and interpret a 95% prediction interval.
+
+```{r section3-5}
+# New tree girth within observed range (8.30 to 20.60 in)
+new_tree <- data.frame(Girth = 15.0)
+
+# 95% Prediction Interval for an INDIVIDUAL tree volume
+pi_indiv <- predict(tree_model, newdata = new_tree, interval = "prediction", level = 0.95)
+print("95% Prediction Interval (Individual Tree Volume):")
+print(round(pi_indiv, 3))
+
+# 95% Confidence Interval for MEAN volume (for comparison)
+ci_mean <- predict(tree_model, newdata = new_tree, interval = "confidence", level = 0.95)
+print("95% Confidence Interval (Mean Response):")
+print(round(ci_mean, 3))
+```
+
+> **Interpretation (Section 3.5):**
+>
+> - **Predicted Value & 95% Prediction Interval at $\text{Girth} = 15.0\text{ in}$:** A black cherry tree with a trunk diameter of $15.0\text{ inches}$ is predicted to yield **$\hat{y} = 39.044\text{ cubic feet}$** of timber. The 95% **prediction interval** for an individual tree is **$[30.165, 47.924]\text{ ft}^3$** (width $= 17.759\text{ ft}^3$).
+> - **Forestry & Biological Context:** If a forester randomly selects an individual black cherry tree with a $15.0\text{-inch}$ girth from this forest population, we are 95% confident that its actual usable timber volume will fall between **$30.165\text{ ft}^3$ and $47.924\text{ ft}^3$**. As expected mathematically, this prediction interval is wider than the 95% confidence interval for the mean volume ($[37.249, 40.840]\text{ ft}^3$, width $= 3.591\text{ ft}^3$) because predicting a single tree accounts for both regression line estimation uncertainty and individual tree-to-tree biological variation (such as differences in tree height and trunk taper):
+>   $$\text{SE}(\hat{y}_{\text{pred}}) = s_e \sqrt{1 + \frac{1}{n} + \frac{(x^* - \bar{x})^2}{\sum (x_i - \bar{x})^2}} > \text{SE}(\hat{\mu}_{y\vert{}x^*}) = s_e \sqrt{\frac{1}{n} + \frac{(x^* - \bar{x})^2}{\sum (x_i - \bar{x})^2}}$$
+
+------------------------------------------------------------------------
+
+### Section 3.6: Conclusion & Discussion
+
+> **Discussion (Section 3.6):**
+>
+> 1. **Does tree diameter significantly predict timber volume?** Yes. Trunk diameter (`Girth`) is a highly statistically significant predictor of timber volume (`Volume`) among black cherry trees ($t = 20.48$, $\text{df} = 29$, $p < 2 \times 10^{-16}$), with each additional 1 inch in diameter increasing expected timber volume by $5.0659\text{ ft}^3$ on average.
+> 2. **How much of the variation in timber volume is explained by the regression model?** The simple linear regression model explains **$93.53\%$** ($R^2 = 0.9353$, $\text{Adjusted } R^2 = 0.9331$) of the total variability in timber volume, leaving only $6.47\%$ unexplained.
+> 3. **Were the assumptions of simple linear regression reasonably satisfied?** Mostly yes, with minor allometric departures at larger tree sizes. Residuals met formal statistical tests for normality (Shapiro-Wilk $W = 0.9789$, $p = 0.7811$), and observations represent independent felled trees. However, the Breusch-Pagan test ($\text{BP} = 5.6197$, $p = 0.0178$) indicated mild heteroscedasticity alongside slight U-shaped curvature and high leverage from the largest tree (Observation 31), reflecting natural geometric volume scaling.
+> 4. **What are the limitations of the model?** First, because cylindrical/conical timber volume scales with the square of diameter ($V \propto D^2 H$), a strictly linear model exhibits slight curvature and variance expansion at the extremes; adding a quadratic term ($\text{Girth}^2$) or applying a log-log transformation could further improve fit and stabilize variance. Second, omitting `Height` excludes a secondary physical determinant of trunk volume. Third, predictions are restricted to the observed domain ($8.30$ to $20.60\text{ in}$); extrapolating below $7.3\text{ in}$ yields biologically impossible negative volumes.
+> 5. **How can the findings be interpreted in the context of forestry or biological sciences?** Measuring trunk diameter at breast height (`Girth`) is rapid, inexpensive, and non-destructive in the field compared to measuring tree height or felling trees to measure volume directly. These findings confirm that foresters and ecologists can reliably estimate standing timber yield, biomass, and economic harvest value in black cherry stands from simple diameter measurements using allometric scaling relationships.
+>
+> **Conclusion:**  
+> Simple linear regression demonstrates a strong, statistically significant positive linear relationship between trunk diameter (`Girth`) and timber volume (`Volume`) in black cherry trees ($\widehat{\text{Volume}} = -36.9435 + 5.0659 \times \text{Girth}$, $t = 20.48$, $p < 2 \times 10^{-16}$), accounting for $93.53\%$ of the total variability in timber yield. Because the $p$-value falls well below $\alpha = 0.05$, the null hypothesis ($H_0: \beta_1 = 0$) is rejected, confirming that non-destructive field measurements of trunk girth provide a practical and reliable basis for estimating standing timber volume within the observed diameter range ($8.30$ to $20.60\text{ in}$), while acknowledging slight geometric curvature and heteroscedasticity at extreme tree sizes.
+--------------------------------------------------------------------------
+
+## References
+1. Datanovia. Simple Linear Regression in R: Model Construction and Interpretation.
+2. Datanovia. Linear Regression Assumptions and Diagnostics in R.
+3. R Documentation. Black Cherry Trees Dataset (trees). Available at: https://stat.ethz.
+ch/R-manual/R-devel/library/datasets/html/trees.html
